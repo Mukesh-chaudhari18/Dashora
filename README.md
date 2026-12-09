@@ -1,16 +1,18 @@
 # DASHORA
 
-**Freshness Meets Speed.** DASHORA is a responsive quick-commerce storefront MVP for browsing everyday Indian groceries and placing a simulated 10-minute delivery order.
+**Freshness Meets Speed.** DASHORA is a responsive quick-commerce storefront with a local customer account service and simulated 10-minute delivery checkout.
 
 ## Application overview
 
-The app is a client-side React experience with a curated product catalogue, instant search and category filters, a persistent shopping cart, and a validated demo checkout. It is designed to be extended in future branches without requiring a backend for the MVP.
+The app combines a React storefront with a small same-origin Node API. Customer accounts are stored in a local SQLite database. Passwords are hashed with Node.js `scrypt`; signed-in sessions use random opaque tokens in `HttpOnly`, `SameSite=Lax` cookies. The cart remains browser-local and checkout remains a clearly labelled demo.
 
 ## Technology
 
 - React 18 and JavaScript
 - Vite
 - React Router
+- Express API and Node.js built-in SQLite
+- Node.js `scrypt` password hashing and server-managed sessions
 - Custom responsive CSS
 - Framer Motion
 - Lucide React
@@ -18,18 +20,23 @@ The app is a client-side React experience with a curated product catalogue, inst
 
 ## Run locally
 
-Requires Node.js 18 or newer.
+Requires Node.js 24 or newer (`node:sqlite` is used by the local account service).
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. Create a production build with:
+`npm run dev` starts the API on `127.0.0.1:3001` and the Vite app on `127.0.0.1:5173`; Vite proxies `/api` requests to the local API. The SQLite database is created at `data/dashora.sqlite` on first run and is ignored by Git.
+
+Create a production build and serve it with the API:
 
 ```bash
 npm run build
+npm start
 ```
+
+For production deployment, configure HTTPS and set `NODE_ENV=production` so session cookies are marked `Secure`.
 
 ## Main features
 
@@ -38,38 +45,53 @@ npm run build
 - Instant search by product name, category, or product details; an empty state is provided.
 - Cart drawer with quantity controls, item removal, subtotal, free-delivery threshold, and localStorage persistence.
 - Validated demo checkout and order confirmation with a generated order ID and order summary.
+- Customer registration, sign-in, sign-out, and editable profile details.
+- SQLite persistence, one-way password hashes, expiring server-side sessions, HttpOnly cookies, same-origin checks, and sign-in/registration rate limits.
 - Original DASHORA SVG-style mark constructed in CSS; no competitor branding or payment services.
 
 ## Project structure
 
 ```text
+server/
+  app.js          Auth API, cookie sessions, request validation, and static production serving
+  database.js     SQLite schema and connection
+  index.js        Local API entry point
+  app.test.js     Auth API integration test
 src/
   components/   Header, cart drawer, product card, footer
-  context/      Persistent cart state
+  context/      Persistent cart and authenticated-customer state
   data/         Product and category catalogue
-  pages/        Home, checkout, order confirmation
+  pages/        Home, checkout, order confirmation, sign-in, registration, and profile
   App.jsx
   main.jsx
   styles.css
+  auth.css
 ```
 
-## MVP limitations
+## MVP limitations and security notes
 
 - Checkout is for demonstration only. No payment is collected and no delivery is initiated.
-- Product and location data are local mock data; there is no user account, API, or inventory service.
+- Product and location data are local mock data; there is no inventory service.
+- Accounts are local to this installation. Email verification, password reset, account deletion, MFA, and production monitoring are not included.
+- Use HTTPS for any deployment beyond localhost. The local SQLite database contains customer data and must be backed up and protected appropriately.
 - Product photos and web fonts are loaded from external image/font hosts; emoji fallbacks keep product cards usable if an image fails.
-- Profile and social links are demonstrative and do not represent account or customer-support functionality.
+- Social links are demonstrative and do not represent customer support.
+
+Run the auth service integration checks with:
+
+```bash
+npm test
+```
 
 ## Future development roadmap
 
 Keep future work on separate feature branches, for example:
 
-1. `feature/user-authentication` — registration, login, and customer profiles.
-2. `feature/backend-api` — REST API, database, product and inventory services.
+1. `feature/backend-api` — product and inventory REST APIs.
 3. `feature/admin-dashboard` — catalogue and order management.
 4. `feature/order-tracking` — order history and delivery status.
 5. `feature/payment-integration` — payment processing and transaction history.
 6. `feature/recommendation-system` — personalized and frequently purchased products.
 7. `feature/delivery-management` — delivery partner workflows.
 
-Start each branch from the MVP baseline and keep backend or payment integrations out of the initial client-only version.
+The current branch adds local customer accounts. Start future feature branches from the relevant completed feature baseline and keep payment integration separate from demo checkout.

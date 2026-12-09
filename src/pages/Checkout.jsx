@@ -1,16 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Clock3, MapPin, ShieldCheck } from 'lucide-react';
 import { Brand } from '../components/Header.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 
 const money = (amount) => `₹${amount.toLocaleString('en-IN')}`;
 
 export default function Checkout() {
   const { items, itemCount, subtotal, deliveryFee, total, clearCart } = useCart();
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const [deliveryDetails, setDeliveryDetails] = useState({ name: '', phone: '', address: '' });
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setDeliveryDetails((current) => ({
+      name: current.name || user.name,
+      phone: current.phone || user.phone,
+      address: current.address || user.address || '',
+    }));
+  }, [user]);
+
+  const updateDeliveryDetail = (event) => {
+    setDeliveryDetails((current) => ({ ...current, [event.target.name]: event.target.value }));
+  };
 
   const placeOrder = (event) => {
     event.preventDefault();
@@ -51,9 +67,9 @@ export default function Checkout() {
         <div className="checkout-form-column">
           <section className="checkout-panel">
             <div className="checkout-panel-title"><span className="step-number">01</span><div><h2>Delivery details</h2><p>Just the essentials, please.</p></div></div>
-            <label className="field-label">Your name<input name="name" autoComplete="name" placeholder="e.g. Aanya Sharma" minLength="2" maxLength="70" required /></label>
-            <label className="field-label">Mobile number<div className="phone-input"><span>🇮🇳 &nbsp;+91</span><input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" required /></div></label>
-            <label className="field-label">Delivery address<textarea name="address" autoComplete="street-address" rows="3" placeholder="Flat / house no., building, street, landmark" minLength="8" maxLength="240" required /></label>
+            <label className="field-label">Your name<input name="name" autoComplete="name" placeholder="e.g. Aanya Sharma" value={deliveryDetails.name} onChange={updateDeliveryDetail} minLength="2" maxLength="70" required /></label>
+            <label className="field-label">Mobile number<div className="phone-input"><span>🇮🇳 &nbsp;+91</span><input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" value={deliveryDetails.phone} onChange={updateDeliveryDetail} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" required /></div></label>
+            <label className="field-label">Delivery address<textarea name="address" autoComplete="street-address" rows="3" placeholder="Flat / house no., building, street, landmark" value={deliveryDetails.address} onChange={updateDeliveryDetail} minLength="8" maxLength="240" required /></label>
             <div className="address-hint"><MapPin size={15} /><span>Delivering to <b>Indiranagar, Bengaluru</b></span><span className="demo-tag">DEMO AREA</span></div>
           </section>
           <div className="demo-disclaimer"><ShieldCheck size={18} /><p><strong>This is a demo checkout.</strong> No payment will be collected and no actual delivery will be initiated.</p></div>
