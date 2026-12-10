@@ -5,6 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from './database.js';
+import { createCatalogueRouter } from './catalogue.js';
 
 const scrypt = promisify(callbackScrypt);
 const SESSION_COOKIE = 'dashora_session';
@@ -53,7 +54,7 @@ function passwordValue(value) {
   return value;
 }
 
-function publicCustomer(row) {
+function publicCustomer(row, adminEmail) {
   return {
     id: row.id,
     name: row.name,
@@ -61,6 +62,7 @@ function publicCustomer(row) {
     phone: row.phone,
     address: row.address,
     createdAt: row.created_at,
+    role: adminEmail && row.email === adminEmail ? 'admin' : 'customer',
   };
 }
 
@@ -99,8 +101,13 @@ function createAuthRateLimiter(message) {
   });
 }
 
-export function createApp({ databasePath = path.resolve(here, '..', 'data', 'dashora.sqlite'), secureCookies = process.env.NODE_ENV === 'production' } = {}) {
+export function createApp({
+  databasePath = path.resolve(here, '..', 'data', 'dashora.sqlite'),
+  secureCookies = process.env.NODE_ENV === 'production',
+  adminEmail = process.env.DASHORA_ADMIN_EMAIL || '',
+} = {}) {
   const database = openDatabase(databasePath);
+  const normalizedAdminEmail = typeof adminEmail === 'string' ? adminEmail.trim().toLowerCase() : '';
   const app = express();
   const findCustomerById = database.prepare('SELECT * FROM customers WHERE id = ?');
   const findSession = database.prepare(`
@@ -156,12 +163,24 @@ export function createApp({ databasePath = path.resolve(here, '..', 'data', 'das
     return next();
   }
 
+  function optionalAdmin(request, response, next) {
+    request.customer = currentCustomer(request);
+    request.isAdmin = Boolean(normalizedAdminEmail && request.customer?.email === normalizedAdminEmail);
+    return next();
+  }
+
+  function requireAdmin(request, response, next) {
+    if (!request.customer) return response.status(401).json({ error: 'Sign in to continue.' });
+    if (!request.isAdmin) return response.status(403).json({ error: 'Administrator access is required.' });
+    return next();
+  }
+
   const authRouter = express.Router();
   authRouter.use(sameOrigin);
 
   authRouter.get('/me', (request, response) => {
     const customer = currentCustomer(request);
-    response.json({ user: customer ? publicCustomer(customer) : null });
+    response.json({ user: customer ? publicCustomer(customer, normalizedAdminEmail) : null });
   });
 
   authRouter.post('/register', registerLimiter, async (request, response, next) => {
@@ -193,7 +212,7 @@ export function createApp({ databasePath = path.resolve(here, '..', 'data', 'das
 
       const customer = findCustomerById.get(id);
       createSession(database, response, id, secureCookies);
-      response.status(201).json({ user: publicCustomer(customer) });
+      response.status(201).json({ user: publicCustomer(customer, normalizedAdminEmail) });
     } catch (error) {
       next(error);
     }
@@ -212,7 +231,7 @@ export function createApp({ databasePath = path.resolve(here, '..', 'data', 'das
         throw httpError(401, 'Email or password is incorrect.');
       }
       createSession(database, response, customer.id, secureCookies);
-      response.json({ user: publicCustomer(customer) });
+      response.json({ user: publicCustomer(customer, normalizedAdminEmail) });
     } catch (error) {
       next(error);
     }
@@ -239,13 +258,18 @@ export function createApp({ databasePath = path.resolve(here, '..', 'data', 'das
       const updatedAt = new Date().toISOString();
       database.prepare('UPDATE customers SET name = ?, phone = ?, address = ?, updated_at = ? WHERE id = ?')
         .run(name, phone, address, updatedAt, request.customer.id);
-      response.json({ user: publicCustomer(findCustomerById.get(request.customer.id)) });
+      response.json({ user: publicCustomer(findCustomerById.get(request.customer.id), normalizedAdminEmail) });
     } catch (error) {
       next(error);
     }
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api', sameOrigin, createCatalogueRouter({
+    database,
+    requireAdmin,
+    optionalAdmin,
+  }));
   app.use('/api', (request, response) => response.status(404).json({ error: 'API route not found.' }));
 
   const distDirectory = path.resolve(here, '..', 'dist');

@@ -4,7 +4,7 @@
 
 ## Application overview
 
-The app combines a React storefront with a small same-origin Node API. Customer accounts are stored in a local SQLite database. Passwords are hashed with Node.js `scrypt`; signed-in sessions use random opaque tokens in `HttpOnly`, `SameSite=Lax` cookies. The cart remains browser-local and checkout remains a clearly labelled demo.
+The app combines a React storefront with a small same-origin Node API. Customer accounts, products, inventory, and orders are stored in a local SQLite database. Passwords are hashed with Node.js `scrypt`; signed-in sessions use random opaque tokens in `HttpOnly`, `SameSite=Lax` cookies. The cart remains browser-local and checkout remains a clearly labelled demo.
 
 ## Technology
 
@@ -29,6 +29,8 @@ npm run dev
 
 `npm run dev` starts the API on `127.0.0.1:3001` and the Vite app on `127.0.0.1:5173`; Vite proxies `/api` requests to the local API. The SQLite database is created at `data/dashora.sqlite` on first run and is ignored by Git.
 
+To access the admin dashboard at `/admin`, set `DASHORA_ADMIN_EMAIL` to the email address of a registered customer before starting the API. That account can then sign in normally and use the catalogue and order workspace.
+
 Create a production build and serve it with the API:
 
 ```bash
@@ -46,6 +48,9 @@ For production deployment, configure HTTPS and set `NODE_ENV=production` so sess
 - Cart drawer with quantity controls, item removal, subtotal, free-delivery threshold, and localStorage persistence.
 - Validated demo checkout and order confirmation with a generated order ID and order summary.
 - Customer registration, sign-in, sign-out, and editable profile details.
+- Product catalogue and inventory REST APIs with public reads and administrator-only writes.
+- Admin catalogue workspace for product creation, editing, activation, deactivation, and stock thresholds.
+- Inventory-safe order creation and administrator order-status management.
 - SQLite persistence, one-way password hashes, expiring server-side sessions, HttpOnly cookies, same-origin checks, and sign-in/registration rate limits.
 - Original DASHORA SVG-style mark constructed in CSS; no competitor branding or payment services.
 
@@ -53,10 +58,13 @@ For production deployment, configure HTTPS and set `NODE_ENV=production` so sess
 
 ```text
 server/
-  app.js          Auth API, cookie sessions, request validation, and static production serving
-  database.js     SQLite schema and connection
+  app.js          Auth/API wiring, cookie sessions, request validation, and static serving
+  catalogue.js    Product, inventory, and order REST routes
+  catalogueSeed.js Initial local product catalogue
+  database.js     SQLite schema, connection, and seed
   index.js        Local API entry point
   app.test.js     Auth API integration test
+  catalogue.test.js Catalogue and order integration test
 src/
   components/   Header, cart drawer, product card, footer
   context/      Persistent cart and authenticated-customer state
@@ -71,7 +79,7 @@ src/
 ## MVP limitations and security notes
 
 - Checkout is for demonstration only. No payment is collected and no delivery is initiated.
-- Product and location data are local mock data; there is no inventory service.
+- Location data is local mock data; the delivery area is illustrative.
 - Accounts are local to this installation. Email verification, password reset, account deletion, MFA, and production monitoring are not included.
 - Use HTTPS for any deployment beyond localhost. The local SQLite database contains customer data and must be backed up and protected appropriately.
 - Product photos and web fonts are loaded from external image/font hosts; emoji fallbacks keep product cards usable if an image fails.
@@ -87,11 +95,9 @@ npm test
 
 Keep future work on separate feature branches, for example:
 
-1. `feature/backend-api` — product and inventory REST APIs.
-3. `feature/admin-dashboard` — catalogue and order management.
-4. `feature/order-tracking` — order history and delivery status.
-5. `feature/payment-integration` — payment processing and transaction history.
-6. `feature/recommendation-system` — personalized and frequently purchased products.
-7. `feature/delivery-management` — delivery partner workflows.
+1. `feature/order-tracking` — order history and delivery status.
+2. `feature/payment-integration` — payment processing and transaction history.
+3. `feature/recommendation-system` — personalized and frequently purchased products.
+4. `feature/delivery-management` — delivery partner workflows.
 
 The current branch adds local customer accounts. Start future feature branches from the relevant completed feature baseline and keep payment integration separate from demo checkout.
