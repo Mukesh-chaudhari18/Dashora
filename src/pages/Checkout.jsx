@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Clock3, MapPin, ShieldCheck } from 'lucid
 import { Brand } from '../components/Header.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { apiRequest } from '../lib/api.js';
 
 const money = (amount) => `₹${amount.toLocaleString('en-IN')}`;
 
@@ -28,30 +29,39 @@ export default function Checkout() {
     setDeliveryDetails((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
-  const placeOrder = (event) => {
+  const placeOrder = async (event) => {
     event.preventDefault();
     setFormError('');
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     setSubmitting(true);
     const data = Object.fromEntries(new FormData(form));
-    const order = {
-      id: `DS-${Date.now().toString(36).toUpperCase()}`,
-      name: data.name.trim(),
-      phone: data.phone.trim(),
-      address: data.address.trim(),
-      items: items.map(({ id, name, detail, price, quantity, icon, image }) => ({ id, name, detail, price, quantity, icon, image })),
-      total,
-      placedAt: new Date().toISOString(),
-    };
     try {
+      const response = await apiRequest('/api/orders', {
+        method: 'POST',
+        body: {
+          name: data.name.trim(),
+          phone: data.phone.trim(),
+          address: data.address.trim(),
+          items: items.map(({ id, quantity }) => ({ id, quantity })),
+        },
+      });
+      const order = {
+        id: response.order.id,
+        name: data.name.trim(),
+        phone: data.phone.trim(),
+        address: data.address.trim(),
+        items: items.map(({ id, name, detail, price, quantity, icon, image }) => ({ id, name, detail, price, quantity, icon, image })),
+        total: response.order.total,
+        placedAt: response.order.createdAt,
+      };
       sessionStorage.setItem('dashora-last-order', JSON.stringify(order));
       clearCart();
       navigate('/confirmation', { state: { order } });
     } catch (error) {
-      setFormError('We couldn’t save this demo order. Please try again.');
+      setFormError(error.message || 'We couldn’t place this demo order. Please try again.');
       setSubmitting(false);
-      console.error('Unable to save the demo order.', error);
+      console.error('Unable to place the demo order.', error);
     }
   };
 

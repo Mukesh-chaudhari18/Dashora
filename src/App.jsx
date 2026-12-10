@@ -8,6 +8,7 @@ import Checkout from './pages/Checkout.jsx';
 import Confirmation from './pages/Confirmation.jsx';
 import AuthPage from './pages/AuthPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import AdminDashboard from './pages/AdminDashboard.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 
 function AccountRoute() {
@@ -28,7 +29,7 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [query, setQuery] = useState('');
   const location = useLocation();
-  const standalone = ['/checkout', '/confirmation', '/sign-in', '/register', '/account'].includes(location.pathname);
+  const standalone = ['/checkout', '/confirmation', '/sign-in', '/register', '/account', '/admin'].includes(location.pathname);
 
   return (
     <>
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/sign-in" element={<AuthPage mode="sign-in" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route path="/account" element={<AccountRoute />} />
+        <Route path="/admin" element={<AdminDashboard />} />
         <Route path="*" element={<><Home query={query} onClearQuery={() => setQuery('')} /><Footer /></>} />
       </Routes>
       {!standalone && <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />}
