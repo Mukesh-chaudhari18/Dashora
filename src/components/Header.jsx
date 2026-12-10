@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { MapPin, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useCart } from '../context/CartContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 export function Brand({ light = false }) {
   return (
@@ -14,8 +15,8 @@ export function Brand({ light = false }) {
 
 export default function Header({ onOpenCart, query, onQueryChange }) {
   const { itemCount } = useCart();
+  const { user } = useAuth();
   const [locationOpen, setLocationOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -28,7 +29,7 @@ export default function Header({ onOpenCart, query, onQueryChange }) {
     <header className="site-header">
       <div className="header-inner">
         <Brand />
-        <button className="location-button" onClick={() => { setLocationOpen((open) => !open); setProfileOpen(false); }} aria-expanded={locationOpen}>
+        <button className="location-button" onClick={() => setLocationOpen((open) => !open)} aria-expanded={locationOpen}>
           <span className="location-icon"><MapPin size={16} /></span>
           <span className="location-copy"><small>Delivering to</small><strong>Indiranagar, Bengaluru</strong></span>
           <span className="location-chevron">⌄</span>
@@ -38,13 +39,6 @@ export default function Header({ onOpenCart, query, onQueryChange }) {
             <strong><MapPin size={17} /> Your delivery location</strong>
             <p>Indiranagar, Bengaluru, Karnataka 560038</p>
             <span>Demo location · service available</span>
-          </div>
-        )}
-        {profileOpen && (
-          <div className="profile-popover">
-            <strong>👋 Shopping as a guest</strong>
-            <p>Your demo cart is saved on this device.</p>
-            <span>Customer accounts are planned for a future release.</span>
           </div>
         )}
         <form className="search-form" role="search" onSubmit={handleSearch}>
@@ -60,7 +54,12 @@ export default function Header({ onOpenCart, query, onQueryChange }) {
           <button className="search-submit" type="submit" aria-label="Search">Search</button>
         </form>
         <div className="delivery-pill"><span className="delivery-pulse" /> <strong>10 min</strong><small>delivery</small></div>
-        <button className="profile-button" onClick={() => { setProfileOpen((open) => !open); setLocationOpen(false); }} aria-label="Guest profile" aria-expanded={profileOpen}><UserRound size={20} /></button>
+        <button
+          className="profile-button"
+          onClick={() => navigate(user ? '/account' : '/sign-in')}
+          aria-label={user ? `Customer profile for ${user.name}` : 'Sign in or create an account'}
+          title={user ? `Hi, ${user.name}` : 'Sign in or create an account'}
+        ><UserRound size={20} /></button>
         <button className="cart-button" onClick={onOpenCart} aria-label={`Open cart, ${itemCount} items`}>
           <ShoppingBag size={20} /><span>Cart</span>
           {itemCount > 0 && <span className="cart-count">{itemCount > 99 ? '99+' : itemCount}</span>}
